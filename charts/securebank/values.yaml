@@ -1,0 +1,53 @@
+api:
+  replicas: 1
+  image:
+    repository: securebank-api
+    tag: dev
+    pullPolicy: IfNotPresent
+  rolloutToken: ''
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: '1', memory: 512Mi}
+web:
+  replicas: 1
+  image:
+    repository: securebank-web
+    tag: dev
+    pullPolicy: IfNotPresent
+  resources:
+    requests: {cpu: 50m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+database:
+  image: postgres:16-alpine
+  user: securebank
+  name: securebank
+  existingSecret: securebank-db
+  storage: 2Gi
+  storageClass: ''
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: '1', memory: 512Mi}
+config:
+  environment: development
+  cookieSecure: false
+  sessionHours: 8
+  allowedOrigins:
+    - http://localhost:8088
+    - http://127.0.0.1:8088
+    - http://securebank.local
+ingress:
+  enabled: false
+  className: nginx
+  host: securebank.local
+  tlsSecret: ''
+imagePullSecrets: []
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 70
+networkPolicy:
+  enabled: false
+monitoring:
+  enabled: false
+  releaseLabel: monitoring

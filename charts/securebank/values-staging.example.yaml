@@ -1,0 +1,24 @@
+# Copy to values-staging.yaml and set your own registry and immutable SHA tags.
+api:
+  replicas: 2
+  image:
+    repository: ghcr.io/CHANGE_ME/securebank-devops-api
+    tag: REPLACE_WITH_COMMIT_SHA
+    pullPolicy: IfNotPresent
+web:
+  image:
+    repository: ghcr.io/CHANGE_ME/securebank-devops-web
+    tag: REPLACE_WITH_COMMIT_SHA
+    pullPolicy: IfNotPresent
+database:
+  existingSecret: securebank-db
+config:
+  environment: staging
+  cookieSecure: true
+  allowedOrigins: [https://bank.example.com]
+ingress:
+  enabled: true
+  host: bank.example.com
+  tlsSecret: securebank-tls
+# For private GHCR packages, create this pull secret in the staging namespace.
+imagePullSecrets: [{name: ghcr-pull}]

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: securebank
+description: Self-hosted banking sandbox for practicing DevOps
+type: application
+version: 0.1.0
+appVersion: '1.0.0'

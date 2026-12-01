@@ -1,0 +1,13 @@
+groups:
+  - name: securebank
+    rules:
+      - alert: SecureBankApiDown
+        expr: up{job="securebank"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: SecureBank API is unavailable}
+      - alert: SecureBankHighErrorRate
+        expr: sum(rate(securebank_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(securebank_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: SecureBank HTTP error rate exceeds 5 percent}

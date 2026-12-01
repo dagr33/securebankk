@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sb.name" . }}-web
+  labels:
+    {{- include "sb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        {{- include "sb.labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+      annotations:
+        securebank/rollout-token: {{ .Values.api.rolloutToken | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, fsGroup: 101}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: web
+          image: '{{ .Values.web.image.repository }}:{{ .Values.web.image.tag }}'
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          env:
+            - name: API_UPSTREAM
+              value: '{{ include "sb.name" . }}-api:8000'
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /nginx-health, port: http}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /nginx-health, port: http}, periodSeconds: 15}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: nginx-config, mountPath: /etc/nginx/conf.d}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: nginx-config, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sb.name" . }}-web
+  labels:
+    {{- include "sb.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: web
+  ports: [{name: http, port: 80, targetPort: http}]

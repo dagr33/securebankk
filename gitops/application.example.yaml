@@ -1,0 +1,20 @@
+# Copy this file and replace repoURL before applying it to your own Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: securebank-staging
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/CHANGE_ME/securebank-devops.git
+    targetRevision: main
+    path: charts/securebank
+    helm:
+      valueFiles: [values.yaml, values-staging.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: securebank-lab-staging
+  syncPolicy:
+    syncOptions: [CreateNamespace=true]
+  # After the first successful manual sync, enable automated sync as an exercise.

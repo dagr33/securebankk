@@ -1,0 +1,95 @@
+name: securebank-lab
+x-api: &api
+  build:
+    context: ./backend
+    args:
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+  image: securebank-api:dev
+  environment: &api-env
+    DATABASE_URL: postgresql://${POSTGRES_USER:-securebank}:${POSTGRES_PASSWORD:?Run ./scripts/bootstrap.sh first}@db:5432/${POSTGRES_DB:-securebank}
+    APP_VERSION: ${APP_VERSION:-1.0.0}
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-8088},http://127.0.0.1:${WEB_PORT:-8088},http://localhost:5173,http://127.0.0.1:5173
+  networks: [bank]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-securebank}
+      POSTGRES_USER: ${POSTGRES_USER:-securebank}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/bootstrap.sh first}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [bank]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 512m
+  migrate:
+    <<: *api
+    command: [python, -m, app.migrate]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: 'no'
+    mem_limit: 128m
+  api:
+    <<: *api
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+    mem_limit: 512m
+  web:
+    build: ./frontend
+    image: securebank-web:dev
+    environment:
+      API_UPSTREAM: api:8000
+    ports: ['127.0.0.1:${WEB_PORT:-8088}:8080']
+    networks: [bank]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, '/etc/nginx/conf.d:uid=101,gid=101,mode=0755']
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 128m
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: [observability]
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=7d']
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports: ['127.0.0.1:${PROMETHEUS_PORT:-9091}:9090']
+    networks: [bank]
+    restart: unless-stopped
+    mem_limit: 256m
+  grafana:
+    image: grafana/grafana:11.6.0
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run ./scripts/bootstrap.sh first}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports: ['127.0.0.1:${GRAFANA_PORT:-3001}:3000']
+    networks: [bank]
+    restart: unless-stopped
+    mem_limit: 256m
+networks:
+  bank:
+volumes:
+  pgdata:
+  promdata:
+  grafanadata:
