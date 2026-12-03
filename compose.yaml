@@ -92,9 +92,9 @@ networks:
 volumes:
   pgdata:
   promdata:
-grafanadata:
+  grafanadata:
     driver: local
-    options:
+    driver_opts:
       type: none
       device: /dev/zero
       o: bind
