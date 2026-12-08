@@ -1,0 +1,28 @@
+# Staging overrides for Argo CD (applied on top of values.yaml).
+# Images come from .github/workflows/ci.yaml (ghcr.io/${GITHUB_REPOSITORY,,}-<component>),
+# pinned to the latest commit on main with a successful "SecureBank CI" run.
+api:
+  replicas: 2
+  image:
+    repository: ghcr.io/dagr33/securebankk-api
+    tag: c712d4bf36576403339ba9210db24f4294efaa75
+    pullPolicy: IfNotPresent
+web:
+  image:
+    repository: ghcr.io/dagr33/securebankk-web
+    tag: c712d4bf36576403339ba9210db24f4294efaa75
+    pullPolicy: IfNotPresent
+database:
+  existingSecret: securebank-db
+config:
+  environment: staging
+  # No domain/TLS yet: plain HTTP via kubectl port-forward.
+  cookieSecure: false
+  allowedOrigins:
+    - http://localhost:8088
+    - http://127.0.0.1:8088
+ingress:
+  # Enable (with host + tlsSecret) and set cookieSecure: true once a domain and TLS exist.
+  enabled: false
+# GHCR packages are public, so no pull secret is needed.
+imagePullSecrets: []
